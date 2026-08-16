@@ -1,47 +1,12 @@
 name: Prbl security scan
 on: [push, pull_request]
-
 permissions:
   contents: read
   pull-requests: write
-
 jobs:
   prbl:
     runs-on: ubuntu-latest
     steps:
-      - name: Prbl scan
-        id: scan
-        run: |
-          RESULT=$(curl -s -X POST https://prbl-dashboard.vercel.app/api/ci/scan \
-            -H "Authorization: Bearer ${{ secrets.PRBL_API_KEY }}" \
-            -H "Content-Type: application/json" \
-            -d "{\"repo\": \"${{ github.repository }}\", \"github_token\": \"${{ secrets.GITHUB_TOKEN }}\"}")
-          HIGH=$(echo "$RESULT" | jq -r '.counts.high // 0')
-          MED=$(echo "$RESULT" | jq -r '.counts.medium // 0')
-          LOW=$(echo "$RESULT" | jq -r '.counts.low // 0')
-          FINDINGS=$(echo "$RESULT" | jq -r '(.findings // [])[0:10][] | "- **" + ((.severity // "info") | ascii_upcase) + "** " + (.title // .rule_id // "finding") + "  " + (.file_path // "") + (if .line_number then ":" + (.line_number | tostring) else "" end)')
-          {
-            echo "<!-- prbl -->"
-            echo "### Prbl security scan"
-            echo ""
-            echo "**$HIGH high · $MED medium · $LOW low**"
-            echo ""
-            if [ -n "$FINDINGS" ]; then echo "$FINDINGS"; else echo "No issues found."; fi
-            echo ""
-            echo "[Full report and one-click fixes](https://getprbl.com)"
-          } > prbl_comment.md
-          echo "high=$HIGH" >> "$GITHUB_OUTPUT"
-
-      - name: Comment findings on the pull request
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+      - uses: noreplywmsplaybook-pixel/prbl-action@v1
         with:
-          script: |
-            const fs = require('fs');
-            const body = fs.readFileSync('prbl_comment.md', 'utf8');
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const list = await github.rest.issues.listComments({ owner, repo, issue_number });
-            const prev = list.data.find(c => c.body && c.body.indexOf('<!-- prbl -->') === 0);
-            if (prev) { await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body }); }
-            else { await github.rest.issues.createComment({ owner, repo, issue_number, body }); }
+          api-key: ${{ secrets.PRBL_API_KEY }}
