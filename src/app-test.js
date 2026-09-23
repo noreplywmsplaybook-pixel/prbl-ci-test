@@ -5,3 +5,7 @@ function token(userId) {
   return jwt.sign({ sub: userId, nonce: Math.random().toString(36).slice(2) }, SECRET);
 }
 module.exports = { token };
+// second push: exercises the comment update path
+const https = require("https");
+const agent = new https.Agent({ rejectUnauthorized: false });
+module.exports.agent = agent;
